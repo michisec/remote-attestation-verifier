@@ -32,7 +32,7 @@ func (s *Server) putDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !validDevice(req.DeviceID, req.UEID, req.OEMID) || req.SecureBoot == nil {
-		fail(w, http.StatusBadRequest, "device_id, ueid (33 bytes, type 01), oemid (16 bytes) and secure_boot are required")
+		fail(w, http.StatusBadRequest, "device_id, ueid (7 to 33 bytes), oemid (16 bytes) and secure_boot are required")
 		return
 	}
 	key, err := eat.NewKey(req.PublicKey, req.Profile)
@@ -50,7 +50,7 @@ func (s *Server) putDevice(w http.ResponseWriter, r *http.Request) {
 }
 
 func validDevice(id string, ueid, oemid []byte) bool {
-	return validID.MatchString(id) && len(ueid) == 33 && ueid[0] == 1 && len(oemid) == 16
+	return validID.MatchString(id) && eat.ValidUEID(ueid) && len(oemid) == 16
 }
 
 // putIdentity registers a device with the identity exactly as the device sends it, so that the caller does not
@@ -72,7 +72,7 @@ func (s *Server) putIdentity(w http.ResponseWriter, r *http.Request) {
 	ueid, _ := hex.DecodeString(identity.UEID)
 	oemid, _ := hex.DecodeString(identity.OEMID)
 	if !validDevice(req.DeviceID, ueid, oemid) {
-		fail(w, http.StatusBadRequest, "device_id and an identity with ueid (33 bytes, type 01) and oemid (16 bytes) are required")
+		fail(w, http.StatusBadRequest, "device_id and an identity with ueid (7 to 33 bytes) and oemid (16 bytes) are required")
 		return
 	}
 	key, err := eat.NewKey(identity.PublicKey, identity.Profile)

@@ -1,5 +1,5 @@
 ; EAT for ESPHome devices on the ESP32-C5, ESP32-C6 and ESP32-H2.
-; Explanation and rules that CDDL cannot express: eat-profile.md
+; Explanation and rules that CDDL cannot express: token.md
 
 ; COSE_Sign1 without CBOR tag (RFC 9052, section 4.2)
 eat-token = [
@@ -22,7 +22,7 @@ alg-ps256 = -37
 
 claims = {
   10 => bstr .size 32,         ; eat_nonce
-  256 => bstr .size 33,        ; ueid: type 0x01 (RAND) + 32 bytes
+  256 => bstr .size (7..33),   ; ueid: devices send type 0x02 (IEEE EUI) + 6 bytes MAC
   258 => bstr .size 16,        ; oemid (oemid-random)
   262 => bool,                 ; oemboot
   263 => 0..4,                 ; dbgstat
@@ -35,6 +35,7 @@ claims = {
   -70003 => uint .size 4,      ; measurement counter since boot
   -70004 => {* tstr => uint .size 4},  ; violations since boot per check
   -70005 => bstr .size 32,     ; hash chain of the runtime checks
+  ? 6: int,                    ; iat is not used, but must be an integer. The colon keeps others out of the next line
   * (int / tstr) => any,       ; unknown claims are ignored
 }
 

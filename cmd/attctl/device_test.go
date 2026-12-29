@@ -225,7 +225,7 @@ func (d *fakeDevice) identity() []byte {
 	return encode([]any{profileURI, d.coseKey(), d.ueid(), make([]byte, 16)})
 }
 
-// token measures and signs as described in docs/eat-profile.md.
+// token measures and signs as described in docs/eat-profile/token.md.
 func (d *fakeDevice) token(nonce []byte) []byte {
 	d.mu.Lock()
 	defer d.mu.Unlock()

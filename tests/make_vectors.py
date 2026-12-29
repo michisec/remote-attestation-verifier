@@ -29,7 +29,7 @@ def rsa_test_key():
 
 def device(signer) -> sim.SimDevice:
     d = sim.SimDevice(
-        signer=signer, ueid=b"\x01" + b"\x11" * 32, oemid=b"\x22" * 16, app_hash=b"\x33" * 32, tee_hash=b"\x44" * 32
+        signer=signer, ueid=b"\x02" + b"\x11" * 6, oemid=b"\x22" * 16, app_hash=b"\x33" * 32, tee_hash=b"\x44" * 32
     )
     d.bootseed = b"\x55" * 16
     return d
@@ -89,6 +89,9 @@ def vectors() -> list[dict]:
     extra = enc(claims(es, c999=1.5, cm99999=[1, {"a": None}, cbor2.CBORTag(1, 5)]) | {"text": b"x"})
     add("unknown-claims", "Three claims that the profile does not define. They are ignored", es, extra, None)
 
+    add("ueid-33-bytes", "UEID of type RAND with 33 bytes. The devices do not send it, but a verifier must accept it", es,
+        enc(claims(es, c256=b"\x01" + b"\x11" * 32)), None)  # fmt: skip
+
     # Claims that are missing or have the wrong content
     for claim, name in CLAIM_NAMES.items():
         payload = enc(claims(es, **{"c" + str(claim).replace("-", "m"): None}))
@@ -99,6 +102,9 @@ def vectors() -> list[dict]:
         "claim eat_nonce does not have 32 bytes")  # fmt: skip
     add("nonce-as-int-array", "Nonce as an array of 32 numbers instead of a byte string", es,
         enc(claims(es, c10=list(NONCE))), "claim eat_nonce is invalid")  # fmt: skip
+    for size in (6, 34):
+        add(f"ueid-{size}-bytes", f"UEID with {size} bytes, 7 to 33 are allowed", es,
+            enc(claims(es, c256=b"\x02" * size)), "claim ueid does not have 7 to 33 bytes")  # fmt: skip
     add("null-oemboot", "Secure Boot status is null", es, enc(claims(es) | {262: None}), "claim oemboot is empty")
     add("dbgstat-5", "Debug status 5, only 0 to 4 exist", es, enc(claims(es, c263=5)), "claim dbgstat is invalid")
     add("measres-9", "Runtime checks with result 9, only 1 to 4 exist", es,

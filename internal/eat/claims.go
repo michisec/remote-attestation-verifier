@@ -79,13 +79,21 @@ func (r *claimReader) read(key int64, name string, out any) {
 }
 
 func (r *claimReader) bytes(key int64, name string, size int, out *[]byte) {
-	var value cbor.ByteString
-	r.read(key, name, &value)
-	if r.err == nil && len(value) != size {
+	r.anyBytes(key, name, out)
+	if r.err == nil && len(*out) != size {
 		r.err = fmt.Errorf("claim %s does not have %d bytes", name, size)
 	}
+}
+
+func (r *claimReader) anyBytes(key int64, name string, out *[]byte) {
+	var value cbor.ByteString
+	r.read(key, name, &value)
 	*out = []byte(value)
 }
+
+// ValidUEID only checks the length. For the verifier the content is opaque, and it must accept every type
+// (RFC 9711, section 4.2.1.2).
+func ValidUEID(ueid []byte) bool { return len(ueid) >= 7 && len(ueid) <= 33 }
 
 func parseClaims(payload []byte, profile Profile) (*Claims, error) {
 	if err := CheckEncoding(payload); err != nil {
@@ -102,9 +110,14 @@ func parseClaims(payload []byte, profile Profile) (*Claims, error) {
 		return nil, ErrProfile
 	}
 
+	// The profile does not use iat, but RFC 9711, section 4.3.1 forbids ignoring one that is a floating-point number.
+	if iat, ok := r.raw[int64(6)]; ok && iat[0]>>5 > 1 {
+		return nil, errors.New("claim iat is not an integer")
+	}
+
 	c := &Claims{}
 	r.bytes(10, "eat_nonce", 32, &c.Nonce)
-	r.bytes(256, "ueid", 33, &c.UEID)
+	r.anyBytes(256, "ueid", &c.UEID)
 	r.bytes(258, "oemid", 16, &c.OEMID)
 	r.read(262, "oemboot", &c.OEMBoot)
 	r.read(263, "dbgstat", &c.DebugStatus)
@@ -121,6 +134,9 @@ func parseClaims(payload []byte, profile Profile) (*Claims, error) {
 	r.read(274, "measres", &results)
 	if r.err != nil {
 		return nil, r.err
+	}
+	if !ValidUEID(c.UEID) {
+		return nil, errors.New("claim ueid does not have 7 to 33 bytes")
 	}
 	if c.DebugStatus > 4 {
 		return nil, errors.New("claim dbgstat is invalid")

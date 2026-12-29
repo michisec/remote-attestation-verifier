@@ -1,4 +1,4 @@
-// Package eat checks and decodes the tokens as described in docs/eat-profile.md.
+// Package eat checks and decodes the tokens as described in docs/eat-profile/token.md.
 package eat
 
 import (

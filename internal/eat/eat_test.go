@@ -53,6 +53,30 @@ func TestVectors(t *testing.T) {
 	}
 }
 
+// RFC 9711, section 4.3.1: every recipient must treat a floating-point iat as an error.
+func TestIssuedAt(t *testing.T) {
+	raw, err := os.ReadFile("../../testdata/token-vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors []struct{ Name, Payload string }
+	if err := json.Unmarshal(raw, &vectors); err != nil || vectors[0].Name != "es256" {
+		t.Fatal("the first vector must be es256", err)
+	}
+	payload := unhex(t, vectors[0].Payload)
+	for value, valid := range map[string]bool{
+		"1a6774a000": true, "20": true, // integers, ignored like other claims that the profile does not use
+		"f93e00": false, "fb41d9dd2800200000": false, "c1f93e00": false, "f6": false, "6131": false,
+	} {
+		// The payload is a map with 14 claims, the new one makes it 15.
+		withIat := append([]byte{payload[0] + 1, 0x06}, unhex(t, value)...)
+		_, err := parseClaims(append(withIat, payload[1:]...), profiles[0])
+		if (err == nil) != valid || err != nil && !strings.Contains(err.Error(), "iat") {
+			t.Errorf("iat %s: %v", value, err)
+		}
+	}
+}
+
 // Examples from RFC 8949, appendix A, and variations of them.
 func TestCheckEncoding(t *testing.T) {
 	good := []string{"00", "17", "1818", "1903e8", "1b000000e8d4a51000", "3863", "f90000", "f93e00", "fb3ff199999999999a",

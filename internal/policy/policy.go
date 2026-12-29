@@ -223,7 +223,7 @@ func continuity(in Input) []Reason {
 	return nil
 }
 
-// NextChain computes SHA256(chain || counter || results), see docs/eat-profile.md.
+// NextChain computes SHA256(chain || counter || results), see docs/eat-profile/token.md.
 func NextChain(chain []byte, counter uint32, checks [len(eat.CheckNames)]eat.Result) []byte {
 	buf := binary.BigEndian.AppendUint32(append(make([]byte, 0, 40), chain...), counter)
 	for _, r := range checks {

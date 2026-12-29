@@ -62,7 +62,11 @@ func parseKey(key map[int]cbor.RawMessage) (crypto.PublicKey, error) {
 		return b
 	}
 	switch kind {
-	case 2: // EC2, P-256
+	case 2: // EC2
+		var curve int
+		if err := cbor.Unmarshal(key[-1], &curve); err != nil || curve != 1 {
+			return nil, errors.New("the curve of the key is not P-256")
+		}
 		x, y := number(-2), number(-3)
 		if len(x) != 32 || len(y) != 32 {
 			return nil, errors.New("P-256 key with wrong length")

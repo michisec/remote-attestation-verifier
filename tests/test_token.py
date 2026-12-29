@@ -43,6 +43,12 @@ def test_generated_tokens_match_cddl(cddl, device):
     device.results["mmu"] = sim.SUCCESS
 
 
+@pytest.mark.parametrize("iat, valid", [(1_700_000_000, True), (-1, True), (1.5, False), ("1", False), (None, True)])
+def test_iat_must_be_an_integer(cddl, device, iat, valid):
+    """The verifier checks the same, see TestIssuedAt. None means: without iat."""
+    assert cddl(device.attest(NONCE, {6: iat})) == valid
+
+
 def test_signature_with_pycose(device):
     k = device.signer.cose_key()
     key = EC2Key("P_256", k[-2], k[-3]) if isinstance(device.signer, sim.ES256) else RSAKey(k[-1], k[-2])

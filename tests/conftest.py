@@ -31,7 +31,7 @@ def cddl(tmp_path_factory):
 
     def valid(token: bytes) -> bool:
         path.write_bytes(token)
-        p = subprocess.run([tool, str(ROOT / "docs" / "token.cddl"), "validate", str(path)], capture_output=True)
+        p = subprocess.run([tool, str(ROOT / "docs" / "eat-profile" / "token.cddl"), "validate", str(path)], capture_output=True)
         return p.returncode == 0
 
     return valid
