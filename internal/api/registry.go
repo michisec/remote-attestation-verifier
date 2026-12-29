@@ -1,12 +1,16 @@
 package api
 
 import (
+	"bytes"
+	"encoding/hex"
 	"errors"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"slices"
 	"time"
 
+	"github.com/michisec/remote-attestation-verifier/device"
 	"github.com/michisec/remote-attestation-verifier/internal/eat"
 	"github.com/michisec/remote-attestation-verifier/internal/policy"
 	"github.com/michisec/remote-attestation-verifier/internal/store"
@@ -27,7 +31,7 @@ func (s *Server) putDevice(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	if !validID.MatchString(req.DeviceID) || len(req.UEID) != 33 || req.UEID[0] != 1 || len(req.OEMID) != 16 || req.SecureBoot == nil {
+	if !validDevice(req.DeviceID, req.UEID, req.OEMID) || req.SecureBoot == nil {
 		fail(w, http.StatusBadRequest, "device_id, ueid (33 bytes, type 01), oemid (16 bytes) and secure_boot are required")
 		return
 	}
@@ -42,6 +46,56 @@ func (s *Server) putDevice(w http.ResponseWriter, r *http.Request) {
 		failStore(w, err)
 		return
 	}
+	reply(w, http.StatusCreated, map[string]any{"device_id": d.ID, "kid": hexBytes(key.KID)})
+}
+
+func validDevice(id string, ueid, oemid []byte) bool {
+	return validID.MatchString(id) && len(ueid) == 33 && ueid[0] == 1 && len(oemid) == 16
+}
+
+// putIdentity registers a device with the identity exactly as the device sends it, so that the caller does not
+// need to understand it. Secure Boot cannot be proven remotely, confirming it is reserved for attctl.
+func (s *Server) putIdentity(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		DeviceID string `json:"device_id"`
+		Identity []byte `json:"identity"` // Base64
+		Replace  bool   `json:"replace"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	identity, err := device.ParseIdentity(req.Identity)
+	if err != nil {
+		fail(w, http.StatusBadRequest, "invalid identity: "+err.Error())
+		return
+	}
+	ueid, _ := hex.DecodeString(identity.UEID)
+	oemid, _ := hex.DecodeString(identity.OEMID)
+	if !validDevice(req.DeviceID, ueid, oemid) {
+		fail(w, http.StatusBadRequest, "device_id and an identity with ueid (33 bytes, type 01) and oemid (16 bytes) are required")
+		return
+	}
+	key, err := eat.NewKey(identity.PublicKey, identity.Profile)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	// The same device again changes nothing. It keeps its state and a confirmed Secure Boot, and enrolling
+	// can be repeated when a later step failed.
+	switch known, err := s.Store.Device(req.DeviceID); {
+	case err == nil && bytes.Equal(known.Key.KID, key.KID) && bytes.Equal(known.UEID, ueid) && bytes.Equal(known.OEMID, oemid):
+		reply(w, http.StatusOK, map[string]any{"device_id": known.ID, "kid": hexBytes(key.KID)})
+		return
+	case err != nil && !errors.Is(err, store.ErrNotFound):
+		failStore(w, err)
+		return
+	}
+	d := store.Device{ID: req.DeviceID, Key: key, Device: policy.Device{UEID: ueid, OEMID: oemid}}
+	if err := s.Store.PutDevice(d, req.Replace); err != nil {
+		failStore(w, err)
+		return
+	}
+	slog.Info("Device enrolled", "device", d.ID, "replace", req.Replace)
 	reply(w, http.StatusCreated, map[string]any{"device_id": d.ID, "kid": hexBytes(key.KID)})
 }
 

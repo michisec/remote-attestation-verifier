@@ -241,6 +241,70 @@ def test_bad_registrations(verifier):
         assert verifier.post("/devices", good | change, ADMIN)[0] == 400, change
 
 
+def identity(device, **change):
+    """What the device answers to attestation_identity."""
+    parts = {"profile": device.signer.uri, "key": device.signer.cose_key(), "ueid": device.ueid, "oemid": device.oemid}
+    return base64.b64encode(sim.encode(list((parts | change).values()))).decode()
+
+
+def enroll(verifier, device, admin=ADMIN, **change):
+    body = {"device_id": device.device_id, "identity": identity(device)} | change
+    return verifier.post("/devices/from-identity", body, admin)
+
+
+@pytest.mark.parametrize("signer", [sim.ES256, sim.PS256])
+def test_enroll_with_identity(verifier, signer):
+    device = sim.SimDevice(device_id=f"identity-{os.urandom(4).hex()}", signer=signer())
+    status, answer = enroll(verifier, device)
+    assert (status, answer) == (201, {"device_id": device.device_id, "kid": sim.kid(device.signer).hex()})
+    assert verifier.verify(device, device.attest(verifier.nonce(device)))[0] == "untrusted"  # no firmware yet
+    assert from_device(verifier, device)[0] == 201
+    # the device claims Secure Boot, but only attctl can confirm it
+    result, codes = verifier.verify(device, device.attest(verifier.nonce(device)))
+    assert (result, "secure_boot_unconfirmed" in codes) == ("warning", True)
+
+
+def test_enroll_with_identity_again_changes_nothing(verifier, device):
+    assert verifier.verify(device, device.attest(verifier.nonce(device))) == ("trusted", set())
+    for replace in (False, True):
+        assert enroll(verifier, device, replace=replace)[0] == 200
+    # the confirmed Secure Boot and the firmware from the file are still there
+    assert verifier.verify(device, device.attest(verifier.nonce(device))) == ("trusted", set())
+
+
+def test_enroll_with_identity_replaces_only_on_request(verifier, device):
+    new = sim.SimDevice(device_id=device.device_id)
+    assert enroll(verifier, new)[0] == 409
+    assert verifier.verify(device, device.attest(verifier.nonce(device)))[0] == "trusted"
+    assert enroll(verifier, new, replace=True)[0] == 201
+    assert verifier.verify(device, device.attest(verifier.nonce(device))) == ("untrusted", {"unknown_key"})
+    # the same device under another name
+    new.device_id = f"renamed-{os.urandom(4).hex()}"
+    assert enroll(verifier, new, replace=True)[0] == 409
+
+
+def test_bad_identities(verifier):
+    device = sim.SimDevice(device_id="bad-identity")
+    for admin in (None, "wrong"):
+        assert enroll(verifier, device, admin=admin)[0] == 401
+    weak = sim.PS256(sim.rsa.generate_private_key(65537, 1024))
+    for change in (
+        {"identity": ""},
+        {"identity": "no base64"},
+        {"identity": base64.b64encode(b"\x80").decode()},
+        {"identity": identity(device, ueid=b"\x01")},
+        {"identity": identity(device, ueid=b"\x02" + bytes(32))},
+        {"identity": identity(device, oemid=b"")},
+        {"identity": identity(device, key={})},
+        {"identity": identity(device, profile=sim.PS256.uri)},
+        {"identity": identity(sim.SimDevice(signer=weak))},
+        {"device_id": "../x"},
+        {"secure_boot": True},  # only attctl confirms it
+    ):
+        assert enroll(verifier, device, **change)[0] == 400, change
+    assert verifier.post("/challenge", {"device_id": "bad-identity"})[0] == 404
+
+
 def test_old_firmware_is_rejected_after_replace(verifier, device):
     old = device.app_hash
     device.app_hash = os.urandom(32)
