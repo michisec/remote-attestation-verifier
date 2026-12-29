@@ -1,0 +1,67 @@
+; EAT for ESPHome devices on the ESP32-C5, ESP32-C6 and ESP32-H2.
+; Explanation and rules that CDDL cannot express: eat-profile.md
+
+; COSE_Sign1 without CBOR tag (RFC 9052, section 4.2)
+eat-token = [
+  protected: protected-bstr,
+  unprotected: {},
+  payload: payload-bstr,
+  signature: bstr .size (64..512),
+]
+
+protected-bstr = bstr .cbor protected-header
+payload-bstr = bstr .cbor claims
+
+protected-header = {
+  1 => alg-es256 / alg-ps256,
+  4 => bstr .size 32,          ; kid: COSE Key Thumbprint, SHA-256 (RFC 9679)
+}
+
+alg-es256 = -7
+alg-ps256 = -37
+
+claims = {
+  10 => bstr .size 32,         ; eat_nonce
+  256 => bstr .size 33,        ; ueid: type 0x01 (RAND) + 32 bytes
+  258 => bstr .size 16,        ; oemid (oemid-random)
+  262 => bool,                 ; oemboot
+  263 => 0..4,                 ; dbgstat
+  265 => profile-es256 / profile-ps256,
+  268 => bstr .size 16,        ; bootseed
+  273 => [app-measurement, tee-measurement],
+  274 => [runtime-results],    ; measres
+  -70001 => bool,              ; flash encryption active
+  -70002 => uint .size 2,      ; anti-rollback version from the eFuses
+  -70003 => uint .size 4,      ; measurement counter since boot
+  -70004 => {* tstr => uint .size 4},  ; violations since boot per check
+  -70005 => bstr .size 32,     ; hash chain of the runtime checks
+  * (int / tstr) => any,       ; unknown claims are ignored
+}
+
+profile-es256 = "https://github.com/michisec/remote-attestation-verifier/eat-profile/es256-v1"
+profile-ps256 = "https://github.com/michisec/remote-attestation-verifier/eat-profile/ps256-v1"
+
+; [CoAP Content-Format application/measured-component+cbor, measured component] (RFC 10013)
+app-measurement = [295, bstr .cbor app-component]
+tee-measurement = [295, bstr .cbor tee-component]
+
+app-component = {
+  1 => ["app"],                     ; id: name without version
+  2 => sha-256,                     ; digested-measurement
+}
+
+tee-component = {
+  1 => ["tee"],
+  2 => sha-256,
+}
+
+sha-256 = [1, bstr .size 32]        ; 1: IANA Named Information Hash Algorithm Registry
+
+runtime-results = ["esphome-tee", [
+  ["iram", check-result],
+  ["mmu", check-result],
+  ["tasks", check-result],
+  ["vtables", check-result],
+]]
+
+check-result = 1 / 2 / 3 / 4        ; success / fail / not-run / absent

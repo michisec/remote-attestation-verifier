@@ -1,0 +1,7 @@
+**/*_test.go
+.git
+Dockerfile
+docs
+testdata
+tests
+verifier.env

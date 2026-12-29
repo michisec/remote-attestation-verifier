@@ -1,0 +1,2 @@
+# Unix line endings on Windows too, otherwise scripts and tests fail in the container.
+* text=auto eol=lf
