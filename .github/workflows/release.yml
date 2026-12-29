@@ -1,0 +1,182 @@
+name: Create Release
+run-name: Create Release v${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without the v, for example 1.2.3 or 1.2.3-rc.1"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency: release
+
+env:
+  VERSION: ${{ inputs.version }}
+  IMAGE: ghcr.io/michisec/remote-attestation-verifier
+
+jobs:
+  validate:
+    name: Validate the version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check branch and version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Releases are only created from main."
+            exit 1
+          fi
+          number='(0|[1-9][0-9]*)'
+          if ! [[ "$VERSION" =~ ^$number\.$number\.$number(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
+            echo "::error::Not a version like 1.2.3 or 1.2.3-rc.1: $VERSION"
+            exit 1
+          fi
+          # The dashboard uses the tag as a Go module, so a published version must never change.
+          tags="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" --jq '.[].ref')"
+          if grep -qxF "refs/tags/v$VERSION" <<< "$tags"; then
+            echo "::error::v$VERSION has already been released."
+            exit 1
+          fi
+
+  test:
+    name: Test
+    needs: validate
+    uses: ./.github/workflows/test.yml
+
+  version:
+    name: Set the version
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - name: Check if the bot is available
+        id: bot
+        env:
+          APP_ID: ${{ vars.BOT_APP_ID }}
+          PRIVATE_KEY: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+        run: |
+          if [ -n "$APP_ID" ] && [ -n "$PRIVATE_KEY" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create GitHub App token
+        id: app-token
+        if: steps.bot.outputs.available == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # GitHub signs commits that are created through its API, unlike those from git push.
+      - name: Set the version in the code and commit it
+        id: commit
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+        run: |
+          file=internal/release/release.go
+          sed -i -E "s/^const Version = \".*\"$/const Version = \"$VERSION\"/" "$file"
+          grep -qxF "const Version = \"$VERSION\"" "$file"
+
+          sha="$(git rev-parse HEAD)"
+          if ! git diff --quiet; then
+            # Fails if main has changed since the tests.
+            jq -n --arg repo "$GITHUB_REPOSITORY" --arg head "$sha" --arg file "$file" \
+              --arg title "chore: release v$VERSION" --arg contents "$(base64 -w0 "$file")" '{
+                query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+                variables: {input: {
+                  branch: {repositoryNameWithOwner: $repo, branchName: "main"},
+                  expectedHeadOid: $head,
+                  message: {headline: $title},
+                  fileChanges: {additions: [{path: $file, contents: $contents}]}
+                }}
+              }' > "$RUNNER_TEMP/commit.json"
+            sha="$(gh api graphql --input "$RUNNER_TEMP/commit.json" --jq .data.createCommitOnBranch.commit.oid)"
+          fi
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  image:
+    name: Publish the image
+    needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Extract image metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          # "latest" is the newest stable release, a pre-release does not move it.
+          flavor: latest=false
+          tags: |
+            type=raw,value=${{ inputs.version }}
+            type=raw,value=latest,enable=${{ !contains(inputs.version, '-') }}
+          labels: |
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.revision=${{ needs.version.outputs.sha }}
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  release:
+    name: Draft the release
+    needs: [version, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # The tag is only created when the draft is published.
+      - name: Create the draft
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
+        with:
+          tag_name: v${{ inputs.version }}
+          target_commitish: ${{ needs.version.outputs.sha }}
+          name: "🔖 Remote Attestation Verifier ${{ inputs.version }}"
+          body: |
+            ```bash
+            docker pull ${{ env.IMAGE }}:${{ inputs.version }}
+            ```
+
+            Digest: `${{ needs.image.outputs.digest }}`
+          generate_release_notes: true
+          draft: true
+          prerelease: ${{ contains(inputs.version, '-') }}

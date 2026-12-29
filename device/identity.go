@@ -58,7 +58,7 @@ func parseKey(key map[int]cbor.RawMessage) (crypto.PublicKey, error) {
 	}
 	number := func(label int) []byte {
 		var b []byte
-		cbor.Unmarshal(key[label], &b)
+		_ = cbor.Unmarshal(key[label], &b)
 		return b
 	}
 	switch kind {

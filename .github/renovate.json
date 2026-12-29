@@ -1,0 +1,17 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>RubberDuckCrew/.github//configs/renovate/renovate-rubberduckcrew.json#v5.0.0"
+  ],
+  "reviewers": ["michisec"],
+  "packageRules": [
+    {
+      "description": "Conventional Commits instead of the emojis from the preset",
+      "matchPackageNames": ["*"],
+      "commitMessagePrefix": "build(deps):"
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "commitMessagePrefix": "fix(deps):"
+  }
+}
