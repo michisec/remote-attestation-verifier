@@ -12,7 +12,7 @@ The profiles are full profiles for evidence (RFC 9711, 6.2).
 | 6.3.2 Maps and arrays | definite length only |
 | 6.3.3 Strings | definite length only |
 | 6.3.4 Preferred Serialization | Required. The verifier rejects other encodings, including in embedded byte strings. |
-| 6.3.5 CBOR tags | **None.** Neither the CWT tag (61) nor the COSE_Sign1 tag (18). The token always has the same transport, so the type is known. |
+| 6.3.5 CBOR tags | **None** around the token and in the claims below, neither the CWT tag (61) nor the COSE_Sign1 tag (18). Only unknown claims may contain tags. The token always has the same transport, so the type is known. |
 | 6.3.6 Protection | exactly one COSE_Sign1, no encryption |
 | 6.3.7 Algorithms | exactly one per profile, no negotiation |
 | 6.3.8 Detached EAT Bundles | not allowed |

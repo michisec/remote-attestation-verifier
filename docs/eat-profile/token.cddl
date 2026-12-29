@@ -35,6 +35,7 @@ claims = {
   -70003 => uint .size 4,      ; measurement counter since boot
   -70004 => {* tstr => uint .size 4},  ; violations since boot per check
   -70005 => bstr .size 32,     ; hash chain of the runtime checks
+  ? 6: int,                    ; iat is not used, but must be an integer. The colon keeps others out of the next line
   * (int / tstr) => any,       ; unknown claims are ignored
 }
 
