@@ -60,10 +60,10 @@ jobs:
       - name: Check if the bot is available
         id: bot
         env:
-          APP_ID: ${{ vars.BOT_APP_ID }}
+          CLIENT_ID: ${{ vars.BOT_CLIENT_ID }}
           PRIVATE_KEY: ${{ secrets.BOT_APP_PRIVATE_KEY }}
         run: |
-          if [ -n "$APP_ID" ] && [ -n "$PRIVATE_KEY" ]; then
+          if [ -n "$CLIENT_ID" ] && [ -n "$PRIVATE_KEY" ]; then
             echo "available=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -72,7 +72,7 @@ jobs:
         if: steps.bot.outputs.available == 'true'
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          app-id: ${{ vars.BOT_APP_ID }}
+          client-id: ${{ vars.BOT_CLIENT_ID }}
           private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
 
       - name: Checkout
