@@ -31,6 +31,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /challenge", s.challenge)
 	mux.HandleFunc("POST /verify", s.verify)
 	mux.HandleFunc("POST /devices", s.admin(s.putDevice))
+	mux.HandleFunc("POST /devices/from-identity", s.admin(s.putIdentity))
 	mux.HandleFunc("POST /reference-values", s.admin(s.putReference))
 	mux.HandleFunc("DELETE /reference-values", s.admin(s.deleteReference))
 	mux.HandleFunc("POST /reference-values/from-device", s.admin(s.referenceFromDevice))
