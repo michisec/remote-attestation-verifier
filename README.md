@@ -41,7 +41,7 @@ The image builds for `amd64` and `arm64`, for example on a Raspberry Pi. To buil
 | Document | Content |
 |---|---|
 | [attctl](docs/attctl.md) | everything in the terminal |
-| [Token format](docs/eat-profile.md), [CDDL](docs/token.cddl) | what the devices send |
+| [EAT profiles](docs/eat-profile/README.md), [CDDL](docs/eat-profile/token.cddl) | which profiles exist and what the tokens of the devices contain |
 | [Development](docs/development.md) | packages, tests, releases |
 
 ## License

@@ -23,7 +23,7 @@ Guide for coding agents and new contributors. The verifier checks remotely wheth
 ## Rules
 
 - **Fail closed.** Anything unknown, missing or broken must never count as trusted.
-- **Token format:** a change needs a new profile, see [docs/eat-profile.md](docs/eat-profile.md). Only run `tests/make_vectors.py` for that, never to make a test pass.
+- **Token format:** from the first stable release on, a change needs a new profile, see [docs/eat-profile](docs/eat-profile/README.md). Only run `tests/make_vectors.py` for that, never to make a test pass.
 - **Database:** existing installations keep their data. The schema only creates missing tables, there are no migrations.
 - **Version:** never change `internal/release/release.go` by hand, the workflow "Create Release" does it.
 - **Secrets:** never commit `verifier.env` or keys. `testdata/TEST-ONLY-rsa.pem` is only for tests.

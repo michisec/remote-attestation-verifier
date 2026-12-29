@@ -1,5 +1,5 @@
 ; EAT for ESPHome devices on the ESP32-C5, ESP32-C6 and ESP32-H2.
-; Explanation and rules that CDDL cannot express: eat-profile.md
+; Explanation and rules that CDDL cannot express: token.md
 
 ; COSE_Sign1 without CBOR tag (RFC 9052, section 4.2)
 eat-token = [
