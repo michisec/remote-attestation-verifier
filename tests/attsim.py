@@ -78,7 +78,7 @@ def sign1(signer, payload: bytes, protected: dict | None = None) -> bytes:
 class SimDevice:
     device_id: str = "sim-device"
     signer: ES256 | PS256 = field(default_factory=ES256)
-    ueid: bytes = field(default_factory=lambda: b"\x01" + os.urandom(32))
+    ueid: bytes = field(default_factory=lambda: b"\x02" + os.urandom(6))
     oemid: bytes = field(default_factory=lambda: os.urandom(16))
     app_hash: bytes = field(default_factory=lambda: os.urandom(32))
     tee_hash: bytes = field(default_factory=lambda: os.urandom(32))

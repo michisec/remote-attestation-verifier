@@ -55,7 +55,7 @@ func TestCheckTokenRecognizesVerifier(t *testing.T) {
 		status     int
 		body, want string // want: part of the error, empty for success
 	}{
-		{400, `{"error":"device_id, ueid (33 bytes, type 01), oemid (16 bytes) and secure_boot are required"}`, ""},
+		{400, `{"error":"device_id, ueid (7 to 33 bytes), oemid (16 bytes) and secure_boot are required"}`, ""},
 		{401, `{"error":"admin token is missing or wrong"}`, "wrong"},
 		{200, `{}`, "no verifier"},
 		{200, `<html>`, "no verifier"},

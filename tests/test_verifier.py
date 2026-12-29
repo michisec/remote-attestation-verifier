@@ -284,6 +284,15 @@ def test_enroll_with_identity_replaces_only_on_request(verifier, device):
     assert enroll(verifier, new, replace=True)[0] == 409
 
 
+@pytest.mark.parametrize("size", [7, 33])
+def test_content_of_the_ueid_is_opaque(verifier, size):
+    """RFC 9711, section 4.2.1.2: a consumer accepts up to 33 bytes and must not look at the type byte."""
+    device = sim.SimDevice(device_id=f"opaque-ueid-{size}", ueid=b"\x7f" + os.urandom(size - 1))
+    assert enroll(verifier, device)[0] == 201
+    assert from_device(verifier, device)[0] == 201
+    assert verifier.verify(device, device.attest(verifier.nonce(device)))[0] == "warning"
+
+
 def test_bad_identities(verifier):
     device = sim.SimDevice(device_id="bad-identity")
     for admin in (None, "wrong"):
@@ -293,8 +302,8 @@ def test_bad_identities(verifier):
         {"identity": ""},
         {"identity": "no base64"},
         {"identity": base64.b64encode(b"\x80").decode()},
-        {"identity": identity(device, ueid=b"\x01")},
-        {"identity": identity(device, ueid=b"\x02" + bytes(32))},
+        {"identity": identity(device, ueid=b"\x02" * 6)},
+        {"identity": identity(device, ueid=b"\x02" * 34)},
         {"identity": identity(device, oemid=b"")},
         {"identity": identity(device, key={})},
         {"identity": identity(device, key=device.signer.cose_key() | {-1: 2})},  # P-384

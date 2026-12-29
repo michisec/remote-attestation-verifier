@@ -22,7 +22,7 @@ alg-ps256 = -37
 
 claims = {
   10 => bstr .size 32,         ; eat_nonce
-  256 => bstr .size 33,        ; ueid: type 0x01 (RAND) + 32 bytes
+  256 => bstr .size (7..33),   ; ueid: devices send type 0x02 (IEEE EUI) + 6 bytes MAC
   258 => bstr .size 16,        ; oemid (oemid-random)
   262 => bool,                 ; oemboot
   263 => 0..4,                 ; dbgstat
