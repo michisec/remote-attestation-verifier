@@ -3,13 +3,15 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -22,22 +24,6 @@ func env(name, fallback string) string {
 		return v
 	}
 	return fallback
-}
-
-// adminToken comes from the environment. The Home Assistant app cannot set variables,
-// there the token is in the options file.
-func adminToken(options string) string {
-	if v := os.Getenv("ATT_ADMIN_TOKEN"); v != "" {
-		return v
-	}
-	var o struct {
-		AdminToken string `json:"admin_token"`
-	}
-	data, err := os.ReadFile(options)
-	if err != nil || json.Unmarshal(data, &o) != nil {
-		return ""
-	}
-	return o.AdminToken
 }
 
 func main() {
@@ -53,22 +39,37 @@ func main() {
 		}
 		os.Exit(1)
 	}
-	if err := run(addr); err != nil {
+	db := env("ATT_DB", "/data/verifier.db")
+	options, tokenFile := "/data/options.json", filepath.Join(filepath.Dir(db), "admin-token")
+	if len(os.Args) > 1 && os.Args[1] == "token" {
+		if err := printToken(options, tokenFile); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if err := run(addr, db, options, tokenFile); err != nil {
 		slog.Error("Stopped", "err", err)
 		os.Exit(1)
 	}
 }
 
-func run(addr string) error {
-	token := adminToken("/data/options.json")
-	if len(token) < 16 {
-		return errors.New("ATT_ADMIN_TOKEN (Home Assistant app: admin_token) must be set and have at least 16 characters")
+func run(addr, dbFile, options, tokenFile string) error {
+	token, err := readToken(options, tokenFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		if token, err = createToken(tokenFile); err == nil {
+			// Not the token itself, logs are kept and passed on.
+			slog.Info("Admin token generated. Show it with /verifier token in the container, for example: docker compose exec verifier /verifier token")
+		}
+	}
+	if err != nil {
+		return err
 	}
 	ttl, err := time.ParseDuration(env("ATT_NONCE_TTL", "60s"))
 	if err != nil || ttl < time.Second || ttl > time.Hour {
 		return errors.New("ATT_NONCE_TTL must be between 1s and 1h")
 	}
-	db, err := store.Open(env("ATT_DB", "/data/verifier.db"))
+	db, err := store.Open(dbFile)
 	if err != nil {
 		return err
 	}

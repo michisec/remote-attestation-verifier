@@ -3,6 +3,7 @@
 import base64
 from concurrent.futures import ThreadPoolExecutor
 import os
+import re
 import subprocess
 import sys
 import time
@@ -277,9 +278,53 @@ def test_state_survives_restart(binary, tmp_path):
         v.stop()
 
 
-def test_admin_token_is_mandatory_at_start(binary, tmp_path):
-    p = subprocess.run([binary], env={"ATT_DB": str(tmp_path / "v.db")}, capture_output=True, timeout=10)
-    assert p.returncode == 1
+def test_admin_token_is_generated(binary, tmp_path):
+    # Verifier always sets ATT_ADMIN_TOKEN, this starts the program without it.
+    without_token = tmp_path / "without-token"
+    without_token.write_text(f'#!/bin/sh\nunset ATT_ADMIN_TOKEN\nexec "{binary}"\n')
+    without_token.chmod(0o755)
+    data = tmp_path / "data"
+    data.mkdir()
+
+    def show(**env):
+        env["ATT_DB"] = str(data / "v.db")
+        return subprocess.run([binary, "token"], env=env, capture_output=True, text=True, timeout=10)
+
+    p = show()
+    assert p.returncode == 1 and "Start the verifier first" in p.stderr
+    assert not list(data.iterdir())  # only the start generates one
+
+    def start(program):
+        v = Verifier(program, data / "v.db")
+        generated = show().stdout.strip()
+        status = {token: v.post("/devices", {}, token)[0] for token in (generated, ADMIN, None)}
+        v.stop()
+        return generated, status, v.process.stderr.read().decode()
+
+    token, status, log = start(without_token)
+    assert re.fullmatch("[0-9a-f]{48}", token)
+    assert status == {token: 400, ADMIN: 401, None: 401}  # 400: signed in, but the body is empty
+    assert "/verifier token" in log and token not in log
+    assert (data / "admin-token").stat().st_mode & 0o777 == 0o600
+
+    again, _, log = start(without_token)
+    assert again == token and "generated" not in log
+
+    # The environment takes precedence and leaves the file alone.
+    kept, status, _ = start(binary)
+    assert kept == token and status == {token: 401, ADMIN: 400, None: 401}
+    assert show(ATT_ADMIN_TOKEN=ADMIN).stdout.strip() == ADMIN
+
+
+@pytest.mark.parametrize("value", ["", "too-short"])
+def test_bad_admin_token_stops_the_start(binary, tmp_path, value):
+    env = {"ATT_DB": str(tmp_path / "v.db")}
+    p = subprocess.run([binary], env=env | {"ATT_ADMIN_TOKEN": value}, capture_output=True, text=True, timeout=10)
+    assert p.returncode == 1 and "at least 16 characters" in p.stderr
+    assert not list(tmp_path.iterdir())
+    (tmp_path / "admin-token").write_text(value)
+    p = subprocess.run([binary], env=env, capture_output=True, text=True, timeout=10)
+    assert p.returncode == 1 and "is damaged" in p.stderr
 
 
 def test_cli_and_simulator(binary, tmp_path):

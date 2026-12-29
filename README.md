@@ -11,20 +11,24 @@ This is an independent community project, not affiliated with or endorsed by ESP
 The [dashboard](https://github.com/michisec/remote-attestation-dashboard) has a Compose file for both. The verifier alone:
 
 ```bash
-echo "ATT_ADMIN_TOKEN=$(openssl rand -hex 24)" > verifier.env
-```
-
-```bash
 docker build -t att-verifier .
 ```
 
 ```bash
-docker run -d --name verifier --restart unless-stopped -p 8080:8080 -v att-data:/data --env-file verifier.env att-verifier
+docker run -d --name verifier --restart unless-stopped -p 8080:8080 -v att-data:/data att-verifier
 ```
+
+At the first start the verifier generates an admin token, which protects all changes. Show it with:
+
+```bash
+docker exec verifier /verifier token
+```
+
+To choose it yourself, set `ATT_ADMIN_TOKEN`, for example with `--env-file verifier.env`. It then takes precedence over the generated one.
 
 | Variable | Meaning |
 |---|---|
-| `ATT_ADMIN_TOKEN` | Required, at least 16 characters. Protects the registration of devices and firmware. |
+| `ATT_ADMIN_TOKEN` | Protects the registration of devices and firmware, at least 16 characters. If it is not set, the verifier generates a token and keeps it unencrypted in `admin-token` next to the database. |
 | `ATT_NONCE_TTL` | Validity of a nonce, default `60s` |
 | `ATT_DB`, `ATT_LISTEN` | Default `/data/verifier.db` and `:8080` |
 
