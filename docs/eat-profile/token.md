@@ -37,7 +37,7 @@ All are required. The profiles restrict some claims, as section 6.3.12 allows: a
 | 265 | eat_profile | URI of the profile |
 | 268 | bootseed | 16 random bytes, created on every boot |
 | 273 | measurements | app and TEE, one measured component each |
-| 274 | measres | one group `esphome-tee` with `iram`, `mmu`, `tasks`, `vtables` in this order. Only es256-v2 has more. |
+| 274 | measres | one group `esphome-tee` with `iram`, `mmu`, `tasks`, `vtables` in this order |
 | -70001 | flash encryption | bool |
 | -70002 | anti-rollback version | 0 to 65535, from the eFuses |
 | -70003 | measurement counter | runs of the runtime checks since boot |

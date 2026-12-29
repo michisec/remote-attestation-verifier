@@ -6,20 +6,20 @@ The profiles here are for evidence from ESPHome devices on the ESP32-C5, ESP32-C
 
 ## Overview
 
-| | [es256-v1](es256-v1.md) | [ps256-v1](ps256-v1.md) | [es256-v2](es256-v2.md) |
-|---|---|---|---|
-| Purpose | the profile of all devices so far | for a signer with RSA | more runtime checks than the four of v1 |
-| Signature | ES256 (-7) with P-256 | PS256 (-37), salt 32 bytes, RSA 2,048 to 4,096 bits | like es256-v1 |
-| Runtime checks | `iram`, `mmu`, `tasks`, `vtables` | like es256-v1 | these four, then at least one more |
-| Everything else | [token.md](token.md) | [token.md](token.md) | [token.md](token.md) |
-| Basis | derived from the Constrained Device Standard Profile (RFC 9711, 6.4) | independent, because the constrained profile requires ES256, ES384 or ES512 | like es256-v1 |
-| Status | verifier, simulator and device done | verifier and simulator done, device side only after approval | **in development**, this version of the verifier rejects it |
+| | [es256-v1](es256-v1.md) | [ps256-v1](ps256-v1.md) |
+|---|---|---|
+| Purpose | the profile of all devices so far | for a signer with RSA |
+| Signature | ES256 (-7) with P-256 | PS256 (-37), salt 32 bytes, RSA 2,048 to 4,096 bits |
+| Runtime checks | `iram`, `mmu`, `tasks`, `vtables` | like es256-v1 |
+| Everything else | [token.md](token.md) | [token.md](token.md) |
+| Basis | derived from the Constrained Device Standard Profile (RFC 9711, 6.4) | independent, because the constrained profile requires ES256, ES384 or ES512 |
+| Status | verifier, simulator and device done | verifier and simulator done, device side only after approval |
 
 The full URI is `https://github.com/michisec/remote-attestation-verifier/eat-profile/` and the name, for example `https://github.com/michisec/remote-attestation-verifier/eat-profile/es256-v1`.
 
 | File | Content |
 |---|---|
-| [es256-v1.md](es256-v1.md), [ps256-v1.md](ps256-v1.md), [es256-v2.md](es256-v2.md) | what is special about each profile |
+| [es256-v1.md](es256-v1.md) and [ps256-v1.md](ps256-v1.md) | what is special about each profile |
 | [token.md](token.md) | what all profiles share: encoding, claims, hash chain, rules for sender and verifier |
 | [token.cddl](token.cddl) | the exact structure, readable by machines. The tests check tokens against it. |
 
