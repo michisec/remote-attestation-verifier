@@ -2,12 +2,17 @@ package device
 
 import (
 	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"os"
 	"reflect"
 	"testing"
+
+	"github.com/fxamacker/cbor/v2"
 )
 
 func image(segment int, hashed byte) []byte {
@@ -44,6 +49,30 @@ func TestImageHash(t *testing.T) {
 	for _, bad := range [][]byte{nil, huge, bytes.Repeat([]byte{1}, 100)} {
 		if _, err := imageHash(bad); err == nil {
 			t.Fatal("accepted a broken image")
+		}
+	}
+}
+
+func TestIdentityNeedsP256(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	point, err := key.PublicKey.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for curve, valid := range map[any]bool{1: true, 2: false, 8: false, "P-256": false, nil: false} {
+		cose := map[int]any{1: 2, -2: point[1:33], -3: point[33:]}
+		if curve != nil {
+			cose[-1] = curve
+		}
+		identity, err := cbor.Marshal([]any{"profile", cose, make([]byte, 33), make([]byte, 16)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ParseIdentity(identity); (err == nil) != valid {
+			t.Errorf("curve %v: %v", curve, err)
 		}
 	}
 }

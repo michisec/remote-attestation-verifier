@@ -297,6 +297,7 @@ def test_bad_identities(verifier):
         {"identity": identity(device, ueid=b"\x02" + bytes(32))},
         {"identity": identity(device, oemid=b"")},
         {"identity": identity(device, key={})},
+        {"identity": identity(device, key=device.signer.cose_key() | {-1: 2})},  # P-384
         {"identity": identity(device, profile=sim.PS256.uri)},
         {"identity": identity(sim.SimDevice(signer=weak))},
         {"device_id": "../x"},
