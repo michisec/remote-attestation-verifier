@@ -102,6 +102,11 @@ func parseClaims(payload []byte, profile Profile) (*Claims, error) {
 		return nil, ErrProfile
 	}
 
+	// The profile does not use iat, but RFC 9711, section 4.3.1 forbids ignoring one that is a floating-point number.
+	if iat, ok := r.raw[int64(6)]; ok && iat[0]>>5 > 1 {
+		return nil, errors.New("claim iat is not an integer")
+	}
+
 	c := &Claims{}
 	r.bytes(10, "eat_nonce", 32, &c.Nonce)
 	r.bytes(256, "ueid", 33, &c.UEID)
