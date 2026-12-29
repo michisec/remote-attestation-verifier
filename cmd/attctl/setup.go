@@ -21,7 +21,7 @@ func setup(s *settings, o options, in io.Reader, out io.Writer) error {
 		printf(out, "Warning: http:// is not encrypted. Anyone who reads along on the network gets the admin token, and can forge results.\n")
 	}
 	if o.token == "" {
-		printf(out, "Admin token (see verifier.env): ")
+		printf(out, "Admin token (shown by 'docker compose exec verifier /verifier token'): ")
 		line, err := readSecret(in, out)
 		if err != nil {
 			return err
